@@ -1,0 +1,20 @@
+# OpenCNC3D macOS Companion — paste into opencnc3d-fx.cfg
+# Or run: python3 scripts/apply-fx-keys.py ~/Applications/OpenCNC3D/opencnc3d-fx.cfg
+#
+# hidpi MUST keep the trailing "# was 0" comment. An unmarked hidpi 1 is
+# treated as the old default by the game's loader and forced back to 0.
+
+enh_textures       1
+enh_tree_toggle    1
+enh_world_detail   1
+aa_mode            1.00000
+taa_feedback       0.90000
+taa_sharpen        0.35000
+taa_reactive       0.85000
+hidpi              1    # was 0
+display_mode       2.00000
+res_w              1920.00000
+res_h              1200.00000
+vsync              1.00000
+ss_scale           1.00000
+dos_classic        0
