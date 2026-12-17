@@ -9,7 +9,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let controller = UpscalerWindowController()
         controller.showWindow(nil)
         windowController = controller
-        NSApp.activate(ignoringOtherApps: true)
+        // `--ingame` must not steal focus from the game.
+        if !ProcessInfo.processInfo.arguments.contains("--ingame") {
+            NSApp.activate(ignoringOtherApps: true)
+        }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {

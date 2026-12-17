@@ -46,6 +46,13 @@ final class MetalRenderView: MTKView, MTKViewDelegate, CaptureFrameConsumer {
 
     var upscalerSupported: Bool { upscaler.isSupported }
 
+    /// Lock the drawable so a same-size window can still run a 2x MetalFX
+    /// (the drawable is twice the view, the view presents it at game size).
+    func forceDrawable(width: Int, height: Int) {
+        autoResizeDrawable = false
+        drawableSize = CGSize(width: width, height: height)
+    }
+
     // MARK: - CaptureFrameConsumer
 
     func consume(texture: MTLTexture, retaining cvTexture: CVMetalTexture) {

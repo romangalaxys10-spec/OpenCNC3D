@@ -1,8 +1,17 @@
 import AppKit
 import Metal
+import CoreGraphics
 import ScreenCaptureKit
 
+/// Borderless, click-through panel for `--ingame`: the upscaled picture sits
+/// on the game window; mouse and keyboard fall through to the game.
+final class ClickThroughPanel: NSPanel {
+    override var canBecomeKey: Bool { false }
+    override var canBecomeMain: Bool { false }
+}
+
 /// The main window: a source picker, scale controls, and the upscaled output.
+/// `--ingame` turns it into a borderless click-through layer over OpenCNC3D.
 final class UpscalerWindowController: NSWindowController {
 
     private var renderView: MetalRenderView!
@@ -21,19 +30,79 @@ final class UpscalerWindowController: NSWindowController {
 
     /// `--auto`: pick the OpenCNC3D window and start capture without a click.
     private let autoStart = ProcessInfo.processInfo.arguments.contains("--auto")
+    /// `--ingame`: borderless click-through over the game, no picker, no title.
+    private let ingame = ProcessInfo.processInfo.arguments.contains("--ingame")
+    private var followTimer: Timer?
 
     convenience init() {
-        let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 1100, height: 720),
-            styleMask: [.titled, .closable, .miniaturizable, .resizable],
-            backing: .buffered,
-            defer: false)
-        window.title = "MetalFX Screen Upscaler"
-        window.center()
-        window.minSize = NSSize(width: 720, height: 480)
+        let ingame = ProcessInfo.processInfo.arguments.contains("--ingame")
+        let window: NSWindow = ingame
+            ? ClickThroughPanel(
+                contentRect: NSRect(x: 0, y: 0, width: 800, height: 480),
+                styleMask: [.borderless, .nonactivatingPanel],
+                backing: .buffered,
+                defer: false)
+            : NSWindow(
+                contentRect: NSRect(x: 0, y: 0, width: 1100, height: 720),
+                styleMask: [.titled, .closable, .miniaturizable, .resizable],
+                backing: .buffered,
+                defer: false)
+        if ingame {
+            window.title = "MetalFX"
+            window.level = .statusBar
+            window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+            window.ignoresMouseEvents = true
+            window.hasShadow = false
+            window.isOpaque = true
+            window.backgroundColor = .black
+        } else {
+            window.title = "MetalFX Screen Upscaler"
+            window.center()
+            window.minSize = NSSize(width: 720, height: 480)
+        }
         self.init(window: window)
         buildUI()
         loadSources()
+        if ingame {
+            // The Metal view is the whole panel; the control bar stays but is
+            // click-through and unused.
+            window.contentView = renderView
+            // Follow the game window so the layer stays on it.
+            followTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
+                self?.matchGameFrame()
+            }
+        }
+    }
+
+    /// The OpenCNC3D window, in NSWindow screen points, from CGWindowList.
+    /// CG bounds are top-left; NSWindow frames are bottom-left.
+    private func gameFrame() -> NSRect? {
+        let options = CGWindowListOption(arrayLiteral: .optionOnScreenOnly)
+        guard let list = CGWindowListCopyWindowInfo(options, kCGNullWindowID)
+            as NSArray? else { return nil }
+        let screenH = NSScreen.screens.map(\.frame).map(\.maxY).max() ?? 0
+        var best: NSRect?
+        for entry in list {
+            guard let info = entry as? NSDictionary else { continue }
+            let owner = ((info[kCGWindowOwnerName] as? String) ?? "").lowercased()
+            let name = (info[kCGWindowName] as? String) ?? ""
+            guard owner.contains("opencnc") || name.contains("OpenCNC3D") else { continue }
+            guard let b = info[kCGWindowBounds] as? [String: CGFloat] else { continue }
+            let x = b["X"] ?? 0
+            let y = b["Y"] ?? 0
+            let w = b["Width"] ?? 0
+            let h = b["Height"] ?? 0
+            if w < 200 || h < 200 { continue }
+            let nsY = screenH - y - h
+            let r = NSRect(x: x, y: nsY, width: w, height: h)
+            if best == nil || r.width > best!.width { best = r }
+        }
+        return best
+    }
+
+    private func matchGameFrame() {
+        guard ingame, let f = gameFrame() else { return }
+        window?.setFrame(f, display: true)
     }
 
     // MARK: - UI
@@ -231,10 +300,19 @@ final class UpscalerWindowController: NSWindowController {
                 try await self.capture.start(source: source)
                 self.stopButton.isEnabled = true
                 self.statusLabel.stringValue = "Capturing \(source.title)"
-                // Size the window to the selected scale factor.
-                let factor = self.scaleFactors[max(0, min(self.scaleControl.selectedSegment, self.scaleFactors.count - 1))]
-                let size = source.pixelSize
-                self.resizeWindowForDrawable(width: size.width * factor, height: size.height * factor)
+                // Size the window to the selected scale factor. In-game the
+                // panel already sits on the game; lock a 2x drawable instead.
+                if self.ingame {
+                    let size = source.pixelSize
+                    self.renderView.forceDrawable(
+                        width: size.width * 2,
+                        height: size.height * 2)
+                    self.matchGameFrame()
+                } else {
+                    let factor = self.scaleFactors[max(0, min(self.scaleControl.selectedSegment, self.scaleFactors.count - 1))]
+                    let size = source.pixelSize
+                    self.resizeWindowForDrawable(width: size.width * factor, height: size.height * factor)
+                }
             } catch {
                 self.startButton.isEnabled = true
                 self.statusLabel.stringValue = "Capture failed: \(error.localizedDescription)"
