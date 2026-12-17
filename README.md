@@ -36,7 +36,13 @@ upstream player build does not ship:
 
 ---
 
-## Install on another Mac (one command)
+## Install on another Mac (one line, no clone)
+
+```sh
+/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/romangalaxys10-spec/OpenCNC3D/main/companion/bootstrap.sh)"
+```
+
+Or clone the fork:
 
 ```sh
 git clone https://github.com/romangalaxys10-spec/OpenCNC3D.git
