@@ -181,8 +181,8 @@ else
   echo "OpenCNC3D already running"
 fi
 if [ -x "\$UPSR/Contents/MacOS/MetalFXUpscaler" ]; then
-  open -a "\$UPSR" --args --auto
-  echo "MetalFX launched (--auto)"
+  open -a "\$UPSR" --args --ingame --auto
+  echo "MetalFX launched (--ingame --auto)"
 else
   echo "MetalFX missing; game still starts" >&2
 fi

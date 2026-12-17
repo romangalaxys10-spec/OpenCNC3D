@@ -31,7 +31,7 @@ else
 fi
 
 if [ -x "$UPSCALER/Contents/MacOS/MetalFXUpscaler" ]; then
-    open -a "$UPSCALER" --args --auto
+    open -a "$UPSCALER" --args --ingame --auto
     echo "MetalFX Screen Upscaler launched (--auto: locks onto OpenCNC3D)"
 else
     echo "MetalFX upscaler missing at $UPSCALER" >&2
